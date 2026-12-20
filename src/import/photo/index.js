@@ -1,5 +1,5 @@
 import { decodePhoto, photoError } from "./decode.js";
-import { readMelodyFromImage } from "./omr.js";
+import { readSheetFromImage } from "./omr.js";
 import { appendPiece } from "./storage.js";
 
 export { PIECES_KEY } from "./storage.js";
@@ -30,12 +30,12 @@ export async function importFromPhoto(file) {
   }
 
   const image = await decodePhoto(file);
-  const notes = readMelodyFromImage(image);
+  const { notes, tempoBpm } = readSheetFromImage(image);
   const piece = {
     id: newId(),
     title: titleFromFile(file),
     source: "photo",
-    tempoBpm: 100,
+    tempoBpm,
     notes,
   };
 

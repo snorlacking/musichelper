@@ -73,8 +73,7 @@ function paeth(a, b, c) {
   return c;
 }
 
-function unfilter(raw, width, height, bpp) {
-  const stride = width * bpp;
+function unfilter(raw, stride, height, bpp) {
   const out = new Uint8Array(height * stride);
   let src = 0;
   for (let y = 0; y < height; y += 1) {
@@ -158,46 +157,64 @@ export async function decodePng(bytes) {
   if (!width || !height) {
     throw new Error("PNG image is missing size information.");
   }
-  const paletteImage = colorType === 3 && bitDepth === 8;
-  const directImage = bitDepth === 8 && (colorType === 2 || colorType === 6 || colorType === 0);
-  if (!paletteImage && !directImage) {
-    throw new Error("Only 8-bit grayscale, RGB, RGBA, or palette PNG images are supported.");
+  const paletteImage = colorType === 3 && [1, 2, 4, 8].includes(bitDepth);
+  const grayImage = colorType === 0 && [1, 2, 4, 8].includes(bitDepth);
+  const directImage = bitDepth === 8 && (colorType === 2 || colorType === 6);
+  if (!paletteImage && !grayImage && !directImage) {
+    throw new Error("This PNG color type or bit depth is not supported.");
   }
   if (paletteImage && (!palette || palette.length < 3)) {
     throw new Error("Palette PNG image is missing color data.");
   }
 
+  const channels = colorType === 6 ? 4 : colorType === 2 ? 3 : 1;
+  const bitsPerPixel = bitDepth * channels;
+  const stride = Math.ceil((width * bitsPerPixel) / 8);
+  const filterBpp = Math.max(1, Math.ceil(bitsPerPixel / 8));
   const compressed = concat(idat);
   const inflated = await inflateZlib(compressed);
-  const bpp = colorType === 6 ? 4 : colorType === 2 ? 3 : 1;
-  const pixels = unfilter(inflated, width, height, bpp);
+  const packed = unfilter(inflated, stride, height, filterBpp);
   const rgba = new Uint8ClampedArray(width * height * 4);
 
-  for (let i = 0, p = 0; i < width * height; i += 1) {
-    if (colorType === 6) {
-      rgba[p] = pixels[i * 4];
-      rgba[p + 1] = pixels[i * 4 + 1];
-      rgba[p + 2] = pixels[i * 4 + 2];
-      rgba[p + 3] = pixels[i * 4 + 3];
-    } else if (colorType === 2) {
-      rgba[p] = pixels[i * 3];
-      rgba[p + 1] = pixels[i * 3 + 1];
-      rgba[p + 2] = pixels[i * 3 + 2];
-      rgba[p + 3] = 255;
-    } else if (colorType === 3) {
-      const index = pixels[i];
-      const paletteOffset = index * 3;
-      rgba[p] = palette[paletteOffset] ?? 0;
-      rgba[p + 1] = palette[paletteOffset + 1] ?? 0;
-      rgba[p + 2] = palette[paletteOffset + 2] ?? 0;
-      rgba[p + 3] = transparency && index < transparency.length ? transparency[index] : 255;
-    } else {
-      rgba[p] = pixels[i];
-      rgba[p + 1] = pixels[i];
-      rgba[p + 2] = pixels[i];
-      rgba[p + 3] = 255;
+  const sampleAt = (row, x) => {
+    if (bitDepth === 8) return packed[row * stride + x * channels];
+    const bitIndex = x * bitDepth;
+    const byte = packed[row * stride + (bitIndex >> 3)];
+    const shift = 8 - bitDepth - (bitIndex & 7);
+    return (byte >> shift) & ((1 << bitDepth) - 1);
+  };
+
+  const maxSample = (1 << bitDepth) - 1;
+  for (let y = 0; y < height; y += 1) {
+    for (let x = 0; x < width; x += 1) {
+      const p = (y * width + x) * 4;
+      if (colorType === 6) {
+        const i = y * stride + x * 4;
+        rgba[p] = packed[i];
+        rgba[p + 1] = packed[i + 1];
+        rgba[p + 2] = packed[i + 2];
+        rgba[p + 3] = packed[i + 3];
+      } else if (colorType === 2) {
+        const i = y * stride + x * 3;
+        rgba[p] = packed[i];
+        rgba[p + 1] = packed[i + 1];
+        rgba[p + 2] = packed[i + 2];
+        rgba[p + 3] = 255;
+      } else if (colorType === 3) {
+        const index = sampleAt(y, x);
+        const paletteOffset = index * 3;
+        rgba[p] = palette[paletteOffset] ?? 0;
+        rgba[p + 1] = palette[paletteOffset + 1] ?? 0;
+        rgba[p + 2] = palette[paletteOffset + 2] ?? 0;
+        rgba[p + 3] = transparency && index < transparency.length ? transparency[index] : 255;
+      } else {
+        const value = Math.round((sampleAt(y, x) / maxSample) * 255);
+        rgba[p] = value;
+        rgba[p + 1] = value;
+        rgba[p + 2] = value;
+        rgba[p + 3] = 255;
+      }
     }
-    p += 4;
   }
 
   return { width, height, data: rgba };

@@ -40,7 +40,7 @@ function yForMidi(bottom, spacing, midi) {
 
 /**
  * Draw a clean monophonic treble staff PNG for tests.
- * notes: [{ midi, filled? }]
+ * notes: [{ midi, filled?, accidental?: "sharp"|"flat" }]
  */
 export async function renderSheetPng({
   notes,
@@ -58,11 +58,24 @@ export async function renderSheetPng({
     fillRect(data, width, height, 24, y, width - 24, y, 0);
   }
 
-  const startX = 120;
-  const gap = 70;
+  const startX = 140;
+  const gap = 78;
   notes.forEach((note, index) => {
     const cx = startX + index * gap;
     const cy = yForMidi(bottom, spacing, note.midi);
+    if (note.accidental === "sharp") {
+      const sx = Math.round(cx - spacing * 1.15);
+      fillRect(data, width, height, sx, Math.round(cy - spacing * 1.15), sx + 1, Math.round(cy + spacing * 1.15), 0);
+      fillRect(data, width, height, sx + 6, Math.round(cy - spacing * 1.15), sx + 7, Math.round(cy + spacing * 1.15), 0);
+      fillRect(data, width, height, sx - 2, Math.round(cy - spacing * 0.35), sx + 10, Math.round(cy - spacing * 0.35) + 1, 0);
+      fillRect(data, width, height, sx - 2, Math.round(cy + spacing * 0.35), sx + 10, Math.round(cy + spacing * 0.35) + 1, 0);
+    }
+    if (note.accidental === "flat") {
+      const sx = Math.round(cx - spacing * 1.7);
+      fillRect(data, width, height, sx, Math.round(cy - spacing * 1.35), sx + 1, Math.round(cy + spacing * 0.85), 0);
+      fillEllipse(data, width, height, sx + 5, cy + spacing * 0.25, spacing * 0.32, spacing * 0.28, 0);
+      fillEllipse(data, width, height, sx + 5, cy + spacing * 0.25, spacing * 0.16, spacing * 0.14, 255);
+    }
     const filled = note.filled !== false;
     fillEllipse(data, width, height, cx, cy, spacing * 0.48, spacing * 0.36, 0);
     if (!filled) {
@@ -104,6 +117,48 @@ export async function renderSheetPng({
     }
   });
 
+  return encodePng({ width, height, data });
+}
+
+export async function renderTempoSheetPng(tempoBpm = 96) {
+  const width = 720;
+  const height = 280;
+  const spacing = 16;
+  const top = 96;
+  const data = new Uint8ClampedArray(width * height * 4);
+  data.fill(255);
+  const bottom = top + spacing * 4;
+  for (let line = 0; line < 5; line += 1) {
+    fillRect(data, width, height, 24, top + line * spacing, width - 24, top + line * spacing, 0);
+  }
+  fillEllipse(data, width, height, 160, bottom - spacing, spacing * 0.48, spacing * 0.36, 0);
+  fillRect(data, width, height, 167, Math.round(bottom - spacing * 3.4), 168, Math.round(bottom - spacing), 0);
+
+  const glyphs = {
+    0: ["01110", "10001", "10001", "10001", "10001", "10001", "01110"],
+    1: ["00100", "01100", "00100", "00100", "00100", "00100", "01110"],
+    2: ["01110", "10001", "00001", "00010", "00100", "01000", "11111"],
+    3: ["11110", "00001", "00001", "01110", "00001", "00001", "11110"],
+    4: ["00010", "00110", "01010", "10010", "11111", "00010", "00010"],
+    5: ["11111", "10000", "11110", "00001", "00001", "10001", "01110"],
+    6: ["01110", "10000", "10000", "11110", "10001", "10001", "01110"],
+    7: ["11111", "00001", "00010", "00100", "01000", "01000", "01000"],
+    8: ["01110", "10001", "10001", "01110", "10001", "10001", "01110"],
+    9: ["01110", "10001", "10001", "01111", "00001", "00001", "01110"],
+  };
+  String(tempoBpm)
+    .split("")
+    .forEach((digit, index) => {
+      const rows = glyphs[digit];
+      const ox = 120 + index * 16;
+      const oy = 48;
+      rows.forEach((row, gy) => {
+        [...row].forEach((bit, gx) => {
+          if (bit !== "1") return;
+          fillRect(data, width, height, ox + gx * 2, oy + gy * 2, ox + gx * 2 + 1, oy + gy * 2 + 1, 0);
+        });
+      });
+    });
   return encodePng({ width, height, data });
 }
 
