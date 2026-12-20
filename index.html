@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Music Helper · Piano practice</title>
+  </head>
+  <body>
+    <div class="shell">
+      <header class="top">
+        <div>
+          <p class="eyebrow">Piano only · saved in this browser</p>
+          <h1>Music Helper</h1>
+        </div>
+        <nav class="tabs" aria-label="Main">
+          <button data-view="library" class="tab active">Library</button>
+          <button data-view="photo" class="tab">Add by photo</button>
+          <button data-view="search" class="tab">Search by name</button>
+          <button data-view="practice" class="tab">Practice</button>
+        </nav>
+      </header>
+
+      <main>
+        <section id="view-library" class="view">
+          <div class="panel">
+            <h2>Library</h2>
+            <p class="lede">Choose a piece to practice. The built-in sample is always available.</p>
+            <ul id="library-list" class="piece-list"></ul>
+          </div>
+        </section>
+
+        <section id="view-photo" class="view hidden">
+          <div class="panel">
+            <h2>Add by photo</h2>
+            <p class="lede">Photo import is owned by a separate module. This screen only calls that module when it is present.</p>
+            <label class="file-drop">
+              <input id="photo-input" type="file" accept="image/*" />
+              <span>Choose a sheet photo</span>
+            </label>
+            <div class="row">
+              <button id="photo-read" class="primary" disabled>Import photo</button>
+            </div>
+            <p id="photo-status" class="status"></p>
+            <div id="photo-error" class="error hidden"></div>
+          </div>
+        </section>
+
+        <section id="view-search" class="view hidden">
+          <div class="panel">
+            <h2>Search by name</h2>
+            <p class="lede">Name search is owned by a separate module. This screen only calls that module when it is present.</p>
+            <form id="search-form" class="row">
+              <input id="search-input" type="search" placeholder="Piece name" />
+              <button class="primary" type="submit">Search</button>
+            </form>
+            <p id="search-status" class="status"></p>
+            <ul id="search-results" class="piece-list"></ul>
+          </div>
+        </section>
+
+        <section id="view-practice" class="view hidden">
+          <div class="panel practice-panel">
+            <div class="practice-head">
+              <div>
+                <h2 id="practice-title">Practice</h2>
+                <p id="practice-meta" class="lede">Select a piece from the library.</p>
+              </div>
+              <div class="scorebox">
+                <span>Score</span>
+                <strong id="practice-score">0</strong>
+              </div>
+            </div>
+            <div class="row">
+              <button id="practice-start" class="primary">Start practice</button>
+              <button id="practice-stop">Stop</button>
+            </div>
+            <p id="practice-status" class="status" data-state="idle">Allow the microphone, then play the first note to start.</p>
+            <div class="meters">
+              <div>
+                <span>Heard</span>
+                <strong id="heard-note">—</strong>
+              </div>
+              <div>
+                <span>Expected</span>
+                <strong id="expected-note">—</strong>
+              </div>
+              <div>
+                <span>Last grade</span>
+                <strong id="last-grade">—</strong>
+              </div>
+            </div>
+            <div id="keyboard" class="keyboard" aria-hidden="true"></div>
+            <ol id="note-lane" class="note-lane"></ol>
+            <div id="summary" class="summary hidden"></div>
+          </div>
+        </section>
+      </main>
+    </div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
